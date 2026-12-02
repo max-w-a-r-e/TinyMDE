@@ -1,6 +1,23 @@
 import './ui/styles.css';
 import { TinyMDEEditor, TinyMDEOptions } from './core/editor';
 import { parseMarkdown, parseInline, escapeHtml } from './core/parser';
+import {
+  wrapSelection,
+  toggleLinePrefix,
+  toggleHeading,
+  wrapLink,
+  wrapCode,
+  indentLines,
+  type TextEditResult
+} from './core/formatting';
+import {
+  TinyMDEToolbar,
+  DEFAULT_TOOLBAR_ITEMS,
+  type BuiltinToolbarItemId,
+  type CustomToolbarItem,
+  type ToolbarItemInput,
+  type ToolbarConfig
+} from './ui/toolbar';
 
 /**
  * Public TinyMDE API
@@ -22,4 +39,23 @@ export const TinyMDE = {
 };
 
 export default TinyMDE;
-export { TinyMDEEditor, type TinyMDEOptions, parseMarkdown, parseInline, escapeHtml };
+export {
+  TinyMDEEditor,
+  TinyMDEToolbar,
+  DEFAULT_TOOLBAR_ITEMS,
+  parseMarkdown,
+  parseInline,
+  escapeHtml,
+  wrapSelection,
+  toggleLinePrefix,
+  toggleHeading,
+  wrapLink,
+  wrapCode,
+  indentLines,
+  type TinyMDEOptions,
+  type TextEditResult,
+  type BuiltinToolbarItemId,
+  type CustomToolbarItem,
+  type ToolbarItemInput,
+  type ToolbarConfig
+};

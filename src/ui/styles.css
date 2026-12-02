@@ -81,6 +81,22 @@
   font-weight: 600;
 }
 
+.tinymde-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.tinymde-btn:disabled:hover {
+  background: transparent;
+}
+
+.tinymde-toolbar-separator {
+  width: 1px;
+  height: 20px;
+  background-color: var(--tinymde-border-color);
+  margin: 0 4px;
+}
+
 .tinymde-btn-preview {
   margin-left: auto;
 }

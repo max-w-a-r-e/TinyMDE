@@ -1,5 +1,18 @@
 import { parseMarkdown } from './parser';
-import { TinyMDEToolbar } from '../ui/toolbar';
+import {
+  TextEditResult,
+  toggleHeading,
+  toggleLinePrefix,
+  wrapCode,
+  wrapLink,
+  wrapSelection
+} from './formatting';
+import {
+  BuiltinToolbarItemId,
+  DEFAULT_TOOLBAR_ITEMS,
+  TinyMDEToolbar,
+  ToolbarConfig
+} from '../ui/toolbar';
 
 export interface TinyMDEOptions {
   /**
@@ -17,6 +30,12 @@ export interface TinyMDEOptions {
    * Placeholder text when the editor is empty.
    */
   placeholder?: string;
+
+  /**
+   * Toolbar configuration: `false` to hide, `true` for defaults,
+   * or an array of built-in IDs / custom toolbar items.
+   */
+  toolbar?: ToolbarConfig;
 }
 
 /**
@@ -25,7 +44,7 @@ export interface TinyMDEOptions {
 export class TinyMDEEditor {
   public originalTextarea: HTMLTextAreaElement;
   public container: HTMLElement;
-  public toolbar: TinyMDEToolbar;
+  public toolbar: TinyMDEToolbar | null;
   public inputElement: HTMLTextAreaElement;
   public previewElement: HTMLElement;
   public previewContainer: HTMLElement;
@@ -59,12 +78,21 @@ export class TinyMDEEditor {
     }
 
     // Toolbar
-    this.toolbar = new TinyMDEToolbar({
-      onInsert: (prefix, suffix, defaultText) => this.insertMarkdown(prefix, suffix, defaultText),
-      onTogglePreview: () => this.togglePreview(),
-      isPreviewActive: () => this.isPreviewOpen
-    });
-    this.container.appendChild(this.toolbar.element);
+    if (options.toolbar === false) {
+      this.toolbar = null;
+    } else {
+      const toolbarItems = Array.isArray(options.toolbar)
+        ? options.toolbar
+        : DEFAULT_TOOLBAR_ITEMS;
+      this.toolbar = new TinyMDEToolbar({
+        items: toolbarItems,
+        onFormat: (id) => this.applyFormat(id),
+        onInsert: (prefix, suffix, defaultText) => this.insertMarkdown(prefix, suffix, defaultText),
+        onTogglePreview: () => this.togglePreview(),
+        isPreviewActive: () => this.isPreviewOpen
+      });
+      this.container.appendChild(this.toolbar.element);
+    }
 
     // Body
     const body = document.createElement('div');
@@ -133,31 +161,84 @@ export class TinyMDEEditor {
   }
 
   /**
+   * Applies a TextEditResult to the textarea and syncs state.
+   */
+  protected applyTextEdit(result: TextEditResult): void {
+    const input = this.inputElement;
+    input.focus();
+    input.value = result.value;
+    input.setSelectionRange(result.selectionStart, result.selectionEnd);
+    this.syncToOriginal();
+  }
+
+  /**
+   * Applies a built-in Markdown formatting action to the current selection.
+   */
+  public applyFormat(id: BuiltinToolbarItemId): void {
+    const input = this.inputElement;
+    const value = input.value;
+    const start = input.selectionStart ?? value.length;
+    const end = input.selectionEnd ?? value.length;
+
+    let result: TextEditResult | null = null;
+
+    switch (id) {
+      case 'bold':
+        result = wrapSelection(value, start, end, '**', '**', 'bold text', true);
+        break;
+      case 'italic':
+        result = wrapSelection(value, start, end, '*', '*', 'italic text', true);
+        break;
+      case 'heading':
+        result = toggleHeading(value, start, end, undefined, 'Heading');
+        break;
+      case 'h1':
+        result = toggleHeading(value, start, end, 1, 'Heading 1');
+        break;
+      case 'h2':
+        result = toggleHeading(value, start, end, 2, 'Heading 2');
+        break;
+      case 'h3':
+        result = toggleHeading(value, start, end, 3, 'Heading 3');
+        break;
+      case 'link':
+        result = wrapLink(value, start, end, 'link text', 'https://');
+        break;
+      case 'quote':
+        result = toggleLinePrefix(value, start, end, '> ', 'Quote');
+        break;
+      case 'code':
+        result = wrapCode(value, start, end, 'code');
+        break;
+      case 'codeblock':
+        result = wrapSelection(value, start, end, '```\n', '\n```', 'code block', true);
+        break;
+      case 'ul':
+        result = toggleLinePrefix(value, start, end, '- ', 'List item');
+        break;
+      case 'ol':
+        result = toggleLinePrefix(value, start, end, '1. ', 'Numbered item');
+        break;
+      default:
+        break;
+    }
+
+    if (result) {
+      this.applyTextEdit(result);
+    }
+  }
+
+  /**
    * Inserts markdown formatting at current cursor selection.
    */
   public insertMarkdown(prefix: string, suffix = '', defaultText = ''): void {
     const input = this.inputElement;
-    input.focus();
+    const value = input.value;
+    const start = input.selectionStart ?? value.length;
+    const end = input.selectionEnd ?? value.length;
 
-    const start = input.selectionStart ?? input.value.length;
-    const end = input.selectionEnd ?? input.value.length;
-    const currentVal = input.value;
-
-    const selectedText = currentVal.substring(start, end);
-    const textToInsert = selectedText || defaultText;
-
-    const replacement = `${prefix}${textToInsert}${suffix}`;
-    const before = currentVal.substring(0, start);
-    const after = currentVal.substring(end);
-
-    input.value = `${before}${replacement}${after}`;
-
-    // Position cursor after inserted formatting or around defaultText
-    const newCursorStart = start + prefix.length;
-    const newCursorEnd = newCursorStart + textToInsert.length;
-    input.setSelectionRange(newCursorStart, newCursorEnd);
-
-    this.syncToOriginal();
+    const result = wrapSelection(value, start, end, prefix, suffix, defaultText, false);
+    this.applyTextEdit(result);
   }
 
   /**
@@ -171,7 +252,7 @@ export class TinyMDEEditor {
     } else {
       this.container.classList.add('preview-hidden');
     }
-    this.toolbar.updatePreviewState();
+    this.toolbar?.updatePreviewState();
   }
 
   /**
@@ -194,7 +275,7 @@ export class TinyMDEEditor {
    */
   public destroy(): void {
     this.inputElement.removeEventListener('input', this.boundOnInput);
-    this.toolbar.destroy();
+    this.toolbar?.destroy();
     this.container.remove();
     this.originalTextarea.style.display = this.originalDisplay;
   }
