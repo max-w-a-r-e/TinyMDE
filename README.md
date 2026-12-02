@@ -60,6 +60,8 @@ Initializes TinyMDE on the target element.
 | `selector` | `string \| HTMLTextAreaElement` | *Required* | CSS selector or DOM element reference for the source `<textarea>`. |
 | `preview` | `boolean` | `true` | Whether to display the live split-screen preview pane. |
 | `placeholder` | `string` | `""` | Placeholder text displayed when editor is empty. |
+| `toolbar` | `boolean \| ToolbarItemInput[]` | `DEFAULT_TOOLBAR_ITEMS` | `false` to hide, or an array of built-in IDs (`bold`, `italic`, `heading`, `link`, `quote`, `code`, `ul`, `ol`, `undo`, `redo`, `preview`, `\|`) / custom items. |
+| `historyLimit` | `number` | `100` | Maximum number of entries in the undo/redo history stack. |
 
 #### Return Value: `TinyMDEEditor`
 
@@ -68,8 +70,19 @@ The returned instance provides programmatic control:
 - `editor.getContent(): string`: Retrieves current markdown text.
 - `editor.setContent(markdown: string): void`: Sets editor content and updates both preview and target `<textarea>`.
 - `editor.togglePreview(visible?: boolean): void`: Toggles or sets preview visibility.
+- `editor.applyFormat(id: BuiltinToolbarItemId): void`: Applies built-in Markdown formatting (`bold`, `italic`, `heading`, `link`, `quote`, `code`, etc.) to the current selection.
 - `editor.insertMarkdown(prefix: string, suffix?: string, defaultText?: string): void`: Wraps current selection or inserts markdown syntax.
+- `editor.undo(): boolean` / `editor.redo(): boolean`: Undoes or redoes changes using the built-in history stack (`canUndo()`, `canRedo()`).
 - `editor.destroy(): void`: Restores original `<textarea>` and cleans up DOM event listeners.
+
+#### Keyboard Shortcuts
+
+- `Ctrl+B` / `Cmd+B`: Toggle bold (`**text**`)
+- `Ctrl+I` / `Cmd+I`: Toggle italic (`*text*`)
+- `Ctrl+K` / `Cmd+K`: Insert/wrap link (`[text](url)`)
+- `Tab` / `Shift+Tab`: Indent / outdent lines (2 spaces)
+- `Ctrl+Z` / `Cmd+Z`: Undo
+- `Ctrl+Y` / `Ctrl+Shift+Z` / `Cmd+Shift+Z`: Redo
 
 ---
 
