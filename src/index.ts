@@ -10,6 +10,12 @@ import {
   indentLines,
   type TextEditResult
 } from './core/formatting';
+import { HistoryStack, type HistoryEntry } from './core/history';
+import {
+  resolveKeyboardShortcut,
+  type ShortcutAction,
+  type KeyboardShortcutInput
+} from './core/shortcuts';
 import {
   TinyMDEToolbar,
   DEFAULT_TOOLBAR_ITEMS,
@@ -52,8 +58,13 @@ export {
   wrapLink,
   wrapCode,
   indentLines,
+  HistoryStack,
+  resolveKeyboardShortcut,
   type TinyMDEOptions,
   type TextEditResult,
+  type HistoryEntry,
+  type ShortcutAction,
+  type KeyboardShortcutInput,
   type BuiltinToolbarItemId,
   type CustomToolbarItem,
   type ToolbarItemInput,

@@ -1,12 +1,15 @@
 import { parseMarkdown } from './parser';
 import {
   TextEditResult,
+  indentLines,
   toggleHeading,
   toggleLinePrefix,
   wrapCode,
   wrapLink,
   wrapSelection
 } from './formatting';
+import { HistoryStack } from './history';
+import { resolveKeyboardShortcut } from './shortcuts';
 import {
   BuiltinToolbarItemId,
   DEFAULT_TOOLBAR_ITEMS,
@@ -36,6 +39,11 @@ export interface TinyMDEOptions {
    * or an array of built-in IDs / custom toolbar items.
    */
   toolbar?: ToolbarConfig;
+
+  /**
+   * Maximum number of undo/redo history entries. Defaults to 100.
+   */
+  historyLimit?: number;
 }
 
 /**
@@ -48,10 +56,12 @@ export class TinyMDEEditor {
   public inputElement: HTMLTextAreaElement;
   public previewElement: HTMLElement;
   public previewContainer: HTMLElement;
+  public history: HistoryStack;
 
   private isPreviewOpen: boolean;
   private originalDisplay: string;
   private boundOnInput: (e: Event) => void;
+  private boundOnKeyDown: (e: KeyboardEvent) => void;
 
   constructor(options: TinyMDEOptions) {
     // Resolve target textarea
@@ -77,6 +87,13 @@ export class TinyMDEEditor {
       this.container.classList.add('preview-hidden');
     }
 
+    // History
+    const initialValue = this.originalTextarea.value || '';
+    this.history = new HistoryStack(
+      { value: initialValue, selectionStart: 0, selectionEnd: 0 },
+      options.historyLimit ?? 100
+    );
+
     // Toolbar
     if (options.toolbar === false) {
       this.toolbar = null;
@@ -89,7 +106,11 @@ export class TinyMDEEditor {
         onFormat: (id) => this.applyFormat(id),
         onInsert: (prefix, suffix, defaultText) => this.insertMarkdown(prefix, suffix, defaultText),
         onTogglePreview: () => this.togglePreview(),
-        isPreviewActive: () => this.isPreviewOpen
+        isPreviewActive: () => this.isPreviewOpen,
+        onUndo: () => this.undo(),
+        onRedo: () => this.redo(),
+        canUndo: () => this.canUndo(),
+        canRedo: () => this.canRedo()
       });
       this.container.appendChild(this.toolbar.element);
     }
@@ -133,8 +154,51 @@ export class TinyMDEEditor {
     this.updatePreview();
 
     // Event listeners
-    this.boundOnInput = () => this.syncToOriginal();
+    this.boundOnInput = () => {
+      this.history.push({
+        value: this.inputElement.value,
+        selectionStart: this.inputElement.selectionStart ?? this.inputElement.value.length,
+        selectionEnd: this.inputElement.selectionEnd ?? this.inputElement.value.length
+      });
+      this.toolbar?.updateHistoryState();
+      this.syncToOriginal();
+    };
+    this.boundOnKeyDown = (e: KeyboardEvent) => this.handleKeyDown(e);
+
     this.inputElement.addEventListener('input', this.boundOnInput);
+    this.inputElement.addEventListener('keydown', this.boundOnKeyDown);
+  }
+
+  /**
+   * Handles keyboard shortcuts (Ctrl+B, Ctrl+I, Ctrl+K, Tab/Shift+Tab, Ctrl+Z/Y).
+   */
+  private handleKeyDown(e: KeyboardEvent): void {
+    const action = resolveKeyboardShortcut(e);
+    if (!action) return;
+
+    e.preventDefault();
+
+    switch (action) {
+      case 'bold':
+      case 'italic':
+      case 'link':
+        this.applyFormat(action);
+        break;
+      case 'indent':
+      case 'outdent': {
+        const start = this.inputElement.selectionStart ?? this.inputElement.value.length;
+        const end = this.inputElement.selectionEnd ?? this.inputElement.value.length;
+        const result = indentLines(this.inputElement.value, start, end, action === 'outdent');
+        this.applyTextEdit(result);
+        break;
+      }
+      case 'undo':
+        this.undo();
+        break;
+      case 'redo':
+        this.redo();
+        break;
+    }
   }
 
   /**
@@ -161,14 +225,58 @@ export class TinyMDEEditor {
   }
 
   /**
-   * Applies a TextEditResult to the textarea and syncs state.
+   * Applies a TextEditResult to the textarea, records history, and syncs state.
    */
   protected applyTextEdit(result: TextEditResult): void {
     const input = this.inputElement;
     input.focus();
     input.value = result.value;
     input.setSelectionRange(result.selectionStart, result.selectionEnd);
+    this.history.push({
+      value: result.value,
+      selectionStart: result.selectionStart,
+      selectionEnd: result.selectionEnd
+    });
+    this.toolbar?.updateHistoryState();
     this.syncToOriginal();
+  }
+
+  /**
+   * Undoes the last edit using the internal history stack.
+   */
+  public undo(): boolean {
+    const entry = this.history.undo();
+    if (!entry) return false;
+
+    this.inputElement.focus();
+    this.inputElement.value = entry.value;
+    this.inputElement.setSelectionRange(entry.selectionStart, entry.selectionEnd);
+    this.toolbar?.updateHistoryState();
+    this.syncToOriginal();
+    return true;
+  }
+
+  /**
+   * Redoes the previously undone edit using the internal history stack.
+   */
+  public redo(): boolean {
+    const entry = this.history.redo();
+    if (!entry) return false;
+
+    this.inputElement.focus();
+    this.inputElement.value = entry.value;
+    this.inputElement.setSelectionRange(entry.selectionStart, entry.selectionEnd);
+    this.toolbar?.updateHistoryState();
+    this.syncToOriginal();
+    return true;
+  }
+
+  public canUndo(): boolean {
+    return this.history.canUndo();
+  }
+
+  public canRedo(): boolean {
+    return this.history.canRedo();
   }
 
   /**
@@ -267,6 +375,12 @@ export class TinyMDEEditor {
    */
   public setContent(markdown: string): void {
     this.inputElement.value = markdown;
+    this.history.push({
+      value: markdown,
+      selectionStart: markdown.length,
+      selectionEnd: markdown.length
+    });
+    this.toolbar?.updateHistoryState();
     this.syncToOriginal();
   }
 
@@ -275,6 +389,7 @@ export class TinyMDEEditor {
    */
   public destroy(): void {
     this.inputElement.removeEventListener('input', this.boundOnInput);
+    this.inputElement.removeEventListener('keydown', this.boundOnKeyDown);
     this.toolbar?.destroy();
     this.container.remove();
     this.originalTextarea.style.display = this.originalDisplay;
