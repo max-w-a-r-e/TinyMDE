@@ -21,9 +21,9 @@ A lightweight, zero-dependency, framework-agnostic drop-in Markdown editor writt
 ### 1. Include CSS and Script
 
 ```html
-<link rel="stylesheet" href="tinymde/styles.css" />
+<link rel="stylesheet" href="@max-ware/tinymde/styles.css" />
 <script type="module">
-  import { TinyMDE } from 'tinymde';
+  import { TinyMDE } from '@max-ware/tinymde';
 
   TinyMDE.init({
     selector: '#my-markdown-editor',
