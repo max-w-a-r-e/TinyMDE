@@ -18,7 +18,11 @@ A lightweight, zero-dependency, framework-agnostic drop-in Markdown editor writt
 
 ## Quick Start
 
-### 1. Include CSS and Script
+### Option A: Install via npm
+
+```bash
+npm install @max-ware/tinymde
+```
 
 ```html
 <link rel="stylesheet" href="@max-ware/tinymde/styles.css" />
@@ -32,7 +36,36 @@ A lightweight, zero-dependency, framework-agnostic drop-in Markdown editor writt
 </script>
 ```
 
-### 2. Markup
+### Option B: CDN (No Build Step)
+
+Because TinyMDE has zero runtime dependencies, you can load the ES module directly in modern browsers via [unpkg](https://unpkg.com/) or [jsDelivr](https://www.jsdelivr.com/):
+
+```html
+<link rel="stylesheet" href="https://unpkg.com/@max-ware/tinymde/dist/styles.css" />
+<script type="module">
+  import { TinyMDE } from 'https://unpkg.com/@max-ware/tinymde/dist/tinymde.js';
+
+  TinyMDE.init({
+    selector: '#my-markdown-editor',
+    preview: true
+  });
+</script>
+```
+
+Or use the UMD bundle with a classic `<script>` tag:
+
+```html
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@max-ware/tinymde/dist/styles.css" />
+<script src="https://cdn.jsdelivr.net/npm/@max-ware/tinymde/dist/tinymde.umd.js"></script>
+<script>
+  window.TinyMDE.TinyMDE.init({
+    selector: '#my-markdown-editor',
+    preview: true
+  });
+</script>
+```
+
+### Markup
 
 ```html
 <form action="/submit" method="POST">
